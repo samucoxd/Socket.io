@@ -1,16 +1,24 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
   <meta charset="UTF-8">
   <title>Chat Moderno</title>
   <script src="/socket.io/socket.io.js"></script>
   <link rel="stylesheet" href="./styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/emoji-picker-element@^1/index.min.js" type="module"></script>
+
 </head>
+
 <body>
   <div class="chat-container">
     <div class="chat-header">Chat en Tiempo Real</div>
     <div id="mensajes" class="chat-messages"></div>
     <div class="chat-input">
+      <div style="display: flex; align-items: center; padding: 0 15px; border-top: 1px solid #ddd;">
+        <button id="btnEmoji" style="font-size: 24px; cursor: pointer; background: none; border: none;">😀</button>
+        <emoji-picker id="emojiPicker" style="display:none; position: absolute; bottom: 60px; left: 15px; z-index: 1000;"></emoji-picker>
+      </div>
       <input id="mensaje" placeholder="Escribe un mensaje..." />
       <div id="notificaciones"></div>
       <div id="typing" class="typing-indicator"></div>
@@ -18,101 +26,117 @@
     </div>
   </div>
 
-<!-- Script modificado -->
-<script>
-  const socket = io();
-  let nombre = '';
+  <!-- Script modificado -->
+  <script>
 
-  while (!nombre) {
-    nombre = prompt("Ingresa tu nombre:");
-  }
-  socket.emit('setUsuario', nombre);
+    const socket = io();
+    let nombre = '';
 
-  const input = document.getElementById('mensaje');
-  const contenedor = document.getElementById('mensajes');
-  const notificaciones = document.getElementById('notificaciones');
-  const typingDiv = document.getElementById('typing');
-
-  input.addEventListener('input', () => {
-    socket.emit('typing', input.value.length > 0);
-  });
-
-  function enviar() {
-    const msg = input.value.trim();
-    if (msg === '') return;
-    socket.emit('mensaje', msg);
-    input.value = '';
-    socket.emit('typing', false);
-  }
-
-  socket.on('historial', (mensajes) => {
-    contenedor.innerHTML = '';
-    mensajes.forEach(msg => agregarMensaje(msg));
-    contenedor.scrollTop = contenedor.scrollHeight;
-  });
-
-  socket.on('mensaje', (msg) => {
-    agregarMensaje(msg);
-  });
-
-  socket.on('notificacion', (texto) => {
-    const div = document.createElement('div');
-    div.classList.add('notificacion');
-    div.textContent = texto;
-    notificaciones.appendChild(div);
-    setTimeout(() => div.remove(), 4000);
-  });
-
-  // Manejar indicador "escribiendo..."
-  let escribiendoUsuarios = new Set();
-
-  socket.on('typing', ({ usuario, escribiendo }) => {
-    if (escribiendo) {
-      escribiendoUsuarios.add(usuario);
-    } else {
-      escribiendoUsuarios.delete(usuario);
+    while (!nombre) {
+      nombre = prompt("Ingresa tu nombre:");
     }
-    mostrarTyping();
-  });
+    socket.emit('setUsuario', nombre);
 
-  function mostrarTyping() {
-    if (escribiendoUsuarios.size === 0) {
-      typingDiv.textContent = '';
-      return;
-    }
-    const lista = Array.from(escribiendoUsuarios).filter(u => u !== nombre);
-    if (lista.length === 0) {
-      typingDiv.textContent = '';
-      return;
-    }
-    typingDiv.textContent = lista.join(', ') + (lista.length === 1 ? ' está escribiendo...' : ' están escribiendo...');
-  }
+    const input = document.getElementById('mensaje');
+    const contenedor = document.getElementById('mensajes');
+    const notificaciones = document.getElementById('notificaciones');
+    const typingDiv = document.getElementById('typing');
 
-  function agregarMensaje(msg) {
-    const div = document.createElement('div');
-    div.classList.add('message');
+    const emojiPicker = document.getElementById('emojiPicker');
+    const btnEmoji = document.getElementById('btnEmoji');
 
-    // Si es mensaje propio, enviamos clase sent
-    if (msg.usuario === nombre) {
-      div.classList.add('sent');
-    } else {
-      div.classList.add('received');
+    btnEmoji.addEventListener('click', () => {
+      emojiPicker.style.display = emojiPicker.style.display === 'none' ? 'block' : 'none';
+    });
+
+    emojiPicker.addEventListener('emoji-click', event => {
+      input.value += event.detail.unicode;
+      input.focus();
+      emojiPicker.style.display = 'none';
+    });
+
+    input.addEventListener('input', () => {
+      socket.emit('typing', input.value.length > 0);
+    });
+
+    function enviar() {
+      const msg = input.value.trim();
+      if (msg === '') return;
+      socket.emit('mensaje', msg);
+      input.value = '';
+      socket.emit('typing', false);
     }
 
-    div.style.borderLeft = `5px solid ${msg.color}`;
-    div.innerHTML = `
+    socket.on('historial', (mensajes) => {
+      contenedor.innerHTML = '';
+      mensajes.forEach(msg => agregarMensaje(msg));
+      contenedor.scrollTop = contenedor.scrollHeight;
+    });
+
+    socket.on('mensaje', (msg) => {
+      agregarMensaje(msg);
+    });
+
+    socket.on('notificacion', (texto) => {
+      const div = document.createElement('div');
+      div.classList.add('notificacion');
+      div.textContent = texto;
+      notificaciones.appendChild(div);
+      setTimeout(() => div.remove(), 4000);
+    });
+
+    // Manejar indicador "escribiendo..."
+    let escribiendoUsuarios = new Set();
+
+    socket.on('typing', ({ usuario, escribiendo }) => {
+      if (escribiendo) {
+        escribiendoUsuarios.add(usuario);
+      } else {
+        escribiendoUsuarios.delete(usuario);
+      }
+      mostrarTyping();
+    });
+
+    function mostrarTyping() {
+      if (escribiendoUsuarios.size === 0) {
+        typingDiv.textContent = '';
+        return;
+      }
+      const lista = Array.from(escribiendoUsuarios).filter(u => u !== nombre);
+      if (lista.length === 0) {
+        typingDiv.textContent = '';
+        return;
+      }
+      typingDiv.textContent = lista.join(', ') + (lista.length === 1 ? ' está escribiendo...' : ' están escribiendo...');
+    }
+
+    function agregarMensaje(msg) {
+      const div = document.createElement('div');
+      div.classList.add('message');
+
+      // Si es mensaje propio, enviamos clase sent
+      if (msg.usuario === nombre) {
+        div.classList.add('sent');
+      } else {
+        div.classList.add('received');
+      }
+
+      div.style.borderLeft = `5px solid ${msg.color}`;
+      div.innerHTML = `
       <span class="user" style="color:${msg.color}">${msg.usuario}</span>
       <span>${escapeHtml(msg.texto)}</span>
       <span class="time">${msg.hora}</span>
     `;
-    contenedor.appendChild(div);
-    contenedor.scrollTop = contenedor.scrollHeight;
-  }
+      contenedor.appendChild(div);
+      contenedor.scrollTop = contenedor.scrollHeight;
 
-  // Escape simple para evitar HTML inyectado
-  function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-  }
-</script>
+
+    }
+
+    // Escape simple para evitar HTML inyectado
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+  </script>

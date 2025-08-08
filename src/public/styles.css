@@ -123,3 +123,10 @@ padding-left: 10px;
 font-size: 13px;
 height: 18px;
 }
+
+emoji-picker {
+  --bg-color: #fff;
+  --border-radius: 12px;
+  --shadow-color: rgba(0, 0, 0, 0.15);
+  --shadow-elevation: 0 4px 10px var(--shadow-color);
+}
